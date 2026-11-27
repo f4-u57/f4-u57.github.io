@@ -7,7 +7,7 @@ description: "polygod from Hack.lu CTF 2025: smuggling a request past nginx and 
 
 Shellcoding but through nginx and its proxy.
 
-# Intro
+## Intro
 
 Challenge description:
 > HTTP parsing is so simple. You just couldn't possibly get it wrong.
@@ -18,7 +18,7 @@ Challenge files:
 - [index.html](../assets/posts/2025-10-19-polygod-writeup/challenge-files/index.html)
 - [polygod](../assets/posts/2025-10-19-polygod-writeup/challenge-files/polygod)
 
-# Challenge Docker
+## Challenge Docker
 
 In the challenge docker:
 1. install tools.
@@ -41,7 +41,7 @@ COPY --chmod=0555 index.html /srv/index.html
 CMD ["bash", "-c", "nginx; echo \"$FLAG\" > /flag.txt; socat TCP4-LISTEN:8080,reuseaddr,fork EXEC:/srv/polygod"]
 ```
 
-# nginx Config
+## nginx Config
 
 In the nginx config:
 1. listen on port `80` for incoming http connections.
@@ -65,7 +65,7 @@ location @disappointing_gateway {
 }
 ```
 
-# polygod Program
+## polygod Program
 
 The main function is pretty straightforward:
 1. mmaps code(`rwx`) page and data(`rw`) page.
@@ -74,14 +74,14 @@ The main function is pretty straightforward:
 3. execute the code page by calling `run(code_rwx_page, data_rw_page)` which is executing the entire HTTP request as code.
 
 The main function in [Binary Ninja's](https://binary.ninja/) Pseudo C view:
-![](../assets/posts/2025-10-19-polygod-writeup/images/binja_main.png)
+![Binary Ninja pseudocode for main shows separate memory regions for code and data, a read from standard input, and a call to run.](../assets/posts/2025-10-19-polygod-writeup/images/binja_main.png)
 
 The run function pivots the stack to the mmaped data(`rw`) page by doing `mov rsp, rsi`. It then pushes `rdi` (the address of the mapped code(`rwx`) page holding stdin) onto the new stack, which decrements `rsp` by 8 and stores that address at `[rsp]`. A final `ret` will pop that qword and jump to it, transfering `rip` into the mapped code(`rwx`) page. The run function also clears registers before returning.
 
 The run function in [Binary Ninja's](https://binary.ninja/) Disassembly view:
-![](../assets/posts/2025-10-19-polygod-writeup/images/binja_run.png)
+![Binary Ninja disassembly of run shows a stack change followed by instructions that clear vector and general-purpose registers before returning.](../assets/posts/2025-10-19-polygod-writeup/images/binja_run.png)
 
-# Fuzzing for Input Constraints
+## Fuzzing for Input Constraints
 
 Since `polygod` takes the entire HTTP request and executes it as code, the goal is to craft the HTTP request so that its prefix (start up to some point) can be interpreted as valid instructions and does not trigger errors such as segfault.
 
@@ -99,7 +99,7 @@ Host: [HOSTNAME]\r\n
 \r\n
 ```
 
-## Method
+### Method
 From here, I tried fuzzing `Method` by sending HTTP requests with each `A-Za-z0-9_` character in `Method` and checking for the `400 Bad Request` response.
 
 The fuzzing revealed that **nginx only will send the HTTP request to the proxy if the `Method` contains `A-Z_` characters (uppercase and/or underscore)**.
@@ -108,7 +108,7 @@ With the registers cleared and the fact that `A-Z_` characters can only be inter
 
 So I looked at the next place that can hold user data without breaking the HTTP specification.
 
-## abs_path of Request-URI
+### abs_path of Request-URI
 Based on the [HTTP specification rfc2516](https://datatracker.ietf.org/doc/html/rfc2616):
 
 `Request-Line   = Method SP Request-URI SP HTTP-Version CRLF`
@@ -134,19 +134,19 @@ I assumed `abs_path` has only printable characters and fuzzed it with requests i
 
 From there I just started to manually write assembly instructions instead of fixing/debugging the fuzzing.
 
-# Shellcoding
+## Shellcoding
 
 The abstracted minimal HTTP GET request (first line):
 ```http
 [Method] [abs_path] HTTP/1.1\r\n
 ```
 
-## Shellcode Constraints
+### Shellcode Constraints
 
 - `Method` can have machine code for `push` or `pop` x86_64 instructions because of the `A-Z_` characters constraint.
 - `abs_path` must start with `/`, but I don't know the exact characters that are allowed, so I'll do some trial and error to find allowed machine code of x86_64 instructions that helps with getting code execution.
 
-## Exploit Overview
+### Exploit Overview
 
 1. Stage 1 shellcode to put a readable/writable address in `rdi` for the instruction that's executed in the next step.
 2. The required HTTP spec space followed by `/` is the machine code for the `and BYTE PTR [rdi], ch` x86_64 instruction.
@@ -168,7 +168,7 @@ For Stage 3, I overwrote the `index.html` with the `flag.txt`, then visiting the
 
 Looking back now, I could have just done `cat /flag.txt` instead because `socat` will pipe the output of `polygod` back to the connection.
 
-## Disassembly of HTTP Exploit Request
+### Disassembly of HTTP Exploit Request
 
 ```
  0:   54                      push   rsp                # start stage1
@@ -193,7 +193,7 @@ Looking back now, I could have just done `cat /flag.txt` instead because `socat`
 I am not sure why but **`abs_path` allows some non-printable ASCII characters** because I was able to include them in my stage2 shellcode.
 Maybe they are allowed to account for non-printable ASCII characters of other languages?
 
-# Solve script
+## Solve script
 
 ```python
 import socket

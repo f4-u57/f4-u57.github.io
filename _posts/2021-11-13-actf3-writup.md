@@ -12,12 +12,12 @@ Before we start, I want to thank:
 - *@redgate* for helping us setup, giving us a few pointers, and answering our questions (`pwntools` is dank).
 - *@mahaloz* and *@fish* for letting us play :)
 
-# Intro
+## Intro
 
 This weekend, I played my first attack and defend style CTF with *@SirSquibbins* under team **sashimi**.
 This CTF was very cool and well organized. I also liked the 4 hours length, short enough to spare my monitor for another day (:anger::punch::computer:), long enough to learn and practice something cool.
 
-# Setting up and picking a challenge
+## Setting up and picking a challenge
 
 After connecting via `ssh`, we got the following message:
 
@@ -37,9 +37,9 @@ We were provided 3 services:
 
 I spent the entire time on `mommyservice`, so I will only talk about that in this post.
 
-# Code review and interacting with mommyservice
+## Code review and interacting with mommyservice
 
-## Main serv()
+### Main serv()
 
 I looked at the source code first before interacting with the service.
 
@@ -55,20 +55,20 @@ So, the main service function takes an input and calls different functions accor
 - `3` ➡ `print bye message`
 - `anything else` ➡ `print error message`
 
-![](../assets/posts/2021-11-13-actf3-writup/images/main-serv.png)
+![The baby-naming contest menu offers three choices: name a baby, look up a name with a passphrase, or exit.](../assets/posts/2021-11-13-actf3-writup/images/main-serv.png)
 
 Let's break down the functions.
 
-## name_a_baby()
+### name_a_baby()
 
 - generate a random `baby_id`, ask for the `baby_name`.
 - generate a random password.
 - write the password and `baby_name` to file, using `baby_id` as file name.
 - print the `baby_id`, password, and other messages.
 
-![](../assets/posts/2021-11-13-actf3-writup/images/call_name_a_baby.png)
+![The service assigns a baby ID, accepts the name a_flag_goes_here, and issues a passphrase for looking it up later.](../assets/posts/2021-11-13-actf3-writup/images/call_name_a_baby.png)
 
-## get_baby_name() :exclamation:
+### get_baby_name() :exclamation:
 
 - ask for `baby_id`
 - check if file with `baby_id` name exists
@@ -79,19 +79,19 @@ Let's break down the functions.
     - :exclamation: check if **any** byte of input hash equals to **any** byte in password hash.
         - print the `baby_name` associated with the `baby_id`.
 
-![](../assets/posts/2021-11-13-actf3-writup/images/call_get_baby_name.png)
+![After the visitor supplies the baby ID and passphrase, the service displays the saved name, a_flag_goes_here.](../assets/posts/2021-11-13-actf3-writup/images/call_get_baby_name.png)
 
-## backdoor() :exclamation:
+### backdoor() :exclamation:
 
 - print hint and ask for `baby_id`.
 - :exclamation: iterate through each file and directory, checks if file with `baby_id` name exists.
     - read file `baby_id` and print its password.
 
-![](../assets/posts/2021-11-13-actf3-writup/images/call_backdoor.png)
+![The service announces a backdoor and reveals the passphrase for the requested baby ID.](../assets/posts/2021-11-13-actf3-writup/images/call_backdoor.png)
 
-# Vulnerabilities and patches
+## Vulnerabilities and patches
 
-## backdoor() :+1:
+### backdoor() :+1:
 
 The `backdoor()` function takes `baby_id` and prints its password.
 
@@ -102,19 +102,19 @@ So, we need to:
 1. send each team's `flag_id` to `backdoor()` to get password of `flag_id`.
 2. send `flag_id` and its password to `get_baby_name`, which is the name of `flag_id`.
 
-### Demo
+#### Demo
 
 For this demo, I created my own baby name `flag{close_your_backdoor}`, which have `P48IFFfxrS` as its `baby_id` and `MXTukjsUQL3OLsnj1C7O` as its password
 
-![](../assets/posts/2021-11-13-actf3-writup/images/backdoor_demo.png)
+![The demo ends with “flag found” after the service discloses a baby name containing the challenge flag.](../assets/posts/2021-11-13-actf3-writup/images/backdoor_demo.png)
 
-### Patch
+#### Patch
 
 We patched this by just not calling it in the main service function, replace `backdoor()` with `pass`.
 
-![](../assets/posts/2021-11-13-actf3-writup/images/backdoor_patched.png)
+![After the patch, the same menu entry closes the connection. The shell prompt returns without displaying a passphrase.](../assets/posts/2021-11-13-actf3-writup/images/backdoor_patched.png)
 
-## get_baby_name() :fire:
+### get_baby_name() :fire:
 
 We didn't see this until later in the game, but we still got a lot of points from it.
 
@@ -203,15 +203,15 @@ if __name__ == "__main__":
         verify();
 ```
 
-### Demo
+#### Demo
 
 For this demo, I created my own baby name `flag{all_is_not_any}`, which have `rFHFHXfRa4` as its `baby_id` and `zK0VBBADEPnGODHVBFjN` as its password
 
-![](../assets/posts/2021-11-13-actf3-writup/images/get_baby_demo.png)
+![The service rejects one passphrase, then returns the flag all_is_not_any on the next lookup for the same baby ID.](../assets/posts/2021-11-13-actf3-writup/images/get_baby_demo.png)
 
-![](../assets/posts/2021-11-13-actf3-writup/images/get_baby_demo2.png)
+![A lookup for a different baby ID also succeeds after an initial rejection. This time the returned flag reads close_your_backdoor.](../assets/posts/2021-11-13-actf3-writup/images/get_baby_demo2.png)
 
-### Patch
+#### Patch
 
 We patched this by changing `any` to `all` in the check condition within the function.
 
@@ -221,11 +221,11 @@ This will check if **all** of our input hash bytes (`b0`) match **all** of the p
 if all(b0 == b1 for b0, b1 in zip(hash_0, hash_1)):
 ```
 
-![](../assets/posts/2021-11-13-actf3-writup/images/get_baby_patched.png)
+![The demo against the patched lookup prints an empty list of flags and exits.](../assets/posts/2021-11-13-actf3-writup/images/get_baby_patched.png)
 
-# Scripts
+## Scripts
 
-## backdoor() exploit
+### backdoor() exploit
 
 ```python
 from pwn import remote, context
@@ -299,7 +299,7 @@ if __name__ == "__main__":
         time.sleep(30)
 ```
 
-## get_baby_name() exploit
+### get_baby_name() exploit
 
 ```python
 from pwn import remote, context

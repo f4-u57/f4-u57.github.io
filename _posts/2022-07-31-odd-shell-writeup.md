@@ -7,7 +7,7 @@ description: "odd shell from UIUCTF 2022: writing working x86-64 shellcode using
 
 Shellcoding but with only odd bytes.
 
-# Intro
+## Intro
 
 Challenge description:
 
@@ -21,13 +21,13 @@ Challenge files:
 
 Security mitigations:
 
-![](../assets/posts/2022-07-31-odd-shell-writeup/images/checksec.png)
+![checksec reports a 64-bit, little-endian AMD64 binary with full RELRO, NX and PIE enabled, and no stack canary.](../assets/posts/2022-07-31-odd-shell-writeup/images/checksec.png)
 
-# Program analysis
+## Program analysis
 
 The program is pretty simple:
 
-![](../assets/posts/2022-07-31-odd-shell-writeup/images/IDA.png)
+![IDA pseudocode for main shows a loop checking each input byte. An even byte produces the message “Invalid Character”.](../assets/posts/2022-07-31-odd-shell-writeup/images/IDA.png)
 
 1. A page with the size `0x100` gets allocated at `0x123412340000` in memory. The page can read, write, and execute data.
 
@@ -41,7 +41,7 @@ The program is pretty simple:
 
 Ok, so we need to create a shellcode that doesn't contain any odd bytes.
 
-# Shellcoding
+## Shellcoding
 
 The goal is to execute `execve("/bin/sh", NULL, NULL)`
 
@@ -94,7 +94,7 @@ shl r11
 .endr
 ```
 
-# Solve script
+## Solve script
 
 ```python
 import pwn
