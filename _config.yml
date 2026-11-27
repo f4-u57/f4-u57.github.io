@@ -27,7 +27,7 @@ subtitle                 : "A blog about reversing, pwning, or rabbit holes I fo
 name                     : "Jude O'Kain"
 description              : "Jude O'Kain (F4_U57) is a security researcher who writes about reverse engineering, binary exploitation, and CTF challenges."
 url                      : https://f4-u57.github.io
-baseurl                  : # the subpath of your site, e.g. "/blog"
+baseurl                  : "" # the subpath of your site, e.g. "/blog"
 repository               : "f4-u57/f4-u57.github.io" # GitHub username/repo-name e.g. "mmistakes/minimal-mistakes"
 teaser                   : # path of fallback teaser image, e.g. "/assets/images/500x300.png"
 logo                     : # path of logo image to display in the masthead, e.g. "/assets/images/88x88.png"
@@ -65,7 +65,7 @@ atom_feed:
   path                   : # blank (default) uses feed.xml
   hide                   : true # true, false (default)
 search                   : true # true, false (default)
-search_full_content      : # true, false (default)
+search_full_content      : true # true, false (default)
 search_provider          : # lunr (default), algolia, google
 algolia:
   application_id         : # YOUR_APPLICATION_ID
